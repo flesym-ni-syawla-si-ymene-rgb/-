@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ja">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Activity Analytics Pro - 日々の活動を記録し、目標達成をサポートするアプリ">
+    <title>Activity Analytics Pro</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <main class="app-container">
+        <!-- Home Page -->
+        <section id="home" class="page active" aria-label="記録ページ">
+            <header class="page-header">
+                <div class="header-top">
+                    <!-- User Profile / Login -->
+                    <div id="user-container" class="user-container">
+                        <button id="login-btn" class="btn btn-sm btn-login" aria-label="Googleでログイン">
+                            <span class="icon">🔑</span> Googleで同期
+                        </button>
+                        <div id="user-info" class="user-info hidden">
+                            <img id="user-photo" src="" alt="User" class="user-photo">
+                            <span id="user-name" class="user-name"></span>
+                            <button id="logout-btn" class="btn btn-sm" aria-label="ログアウト">ログアウト</button>
+                        </div>
+                    </div>
+                </div>
+                <div id="today-date" class="date-display" aria-live="polite">----年--月--日</div>
+                <div id="clock" class="clock-display" aria-live="polite">00:00:00</div>
+                <div id="daily-quote" class="daily-quote" aria-live="polite">
+                    <div class="quote-text" id="quoteText">名言を読み込み中...</div>
+                    <div class="quote-author" id="quoteAuthor"></div>
+                    <div class="quote-translation" id="quoteTranslation"></div>
+                </div>
+            </header>
+
+            <div class="card goal-card">
+                <h2 class="card-title">
+                    <span class="icon">🎯</span>
+                    今日の目標設定
+                </h2>
+                <div class="input-group">
+                    <input type="text" id="goalInput" class="input-field" placeholder="今日、何を達成しますか？"
+                        aria-label="今日の目標を入力">
+                    <button class="btn btn-primary" onclick="saveData()" aria-label="目標を保存">
+                        保存
+                    </button>
+                </div>
+                <div class="score-row" role="group" aria-label="自己採点">
+                    <label for="scoreInput" class="score-label">自己採点:</label>
+                    <input type="range" id="scoreInput" class="score-slider" min="0" max="100" value="80"
+                        aria-label="自己採点スライダー" oninput="document.getElementById('scoreDisp').innerText = this.value">
+                    <span id="scoreDisp" class="score-display" aria-live="polite">80</span>
+                </div>
+            </div>
+
+            <div class="card category-card">
+                <div class="card-title-row">
+                    <h2 class="card-title">
+                        <span class="icon">⚡</span>
+                        カテゴリー打刻
+                    </h2>
+                    <div class="category-header-buttons">
+                        <button class="btn-add-past" onclick="PastTimerManager.showAddPastTimer()" aria-label="過去の打刻を追加"
+                            title="昨日の打刻を追加">
+                            ⏮️ 昨日追加
+                        </button>
+                        <button class="btn-toggle-category" onclick="CategoryManager.toggleAddForm()"
+                            aria-label="カテゴリー追加フォームを開く" aria-expanded="false" id="toggleCategoryBtn">
+                            <span class="toggle-icon">➕</span>
+                            <span class="toggle-text">追加</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="category-controls collapsed" id="categoryControls">
+                    <input type="text" id="newCategoryInput" class="input-field category-input"
+                        placeholder="新しいカテゴリー名を入力" aria-label="新しいカテゴリー名">
+                    <button class="btn btn-secondary" onclick="CategoryManager.addCategory()" aria-label="カテゴリーを追加">
+                        追加
+                    </button>
+                </div>
+                <div class="grid" id="catGrid" role="group" aria-label="カテゴリータイマー"></div>
+            </div>
+
+            <!-- Past Timer Modal -->
+            <div id="pastTimerModal" class="modal" style="display: none;">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h3>昨日の打刻を追加</h3>
+                        <button class="modal-close" onclick="PastTimerManager.closeModal()">&times;</button>
+                    </div>
+                    <div class="modal-body">
+                        <div class="form-group">
+                            <label for="pastCategorySelect">カテゴリー:</label>
+                            <select id="pastCategorySelect" class="input-field">
+                                <option value="">選択してください</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="pastDuration">時間（分）:</label>
+                            <input type="number" id="pastDuration" class="input-field" min="1" placeholder="例: 30"
+                                value="30">
+                        </div>
+                        <div class="form-group">
+                            <label for="pastDate">日付:</label>
+                            <input type="date" id="pastDate" class="input-field">
+                        </div>
+                        <button class="btn btn-primary" onclick="PastTimerManager.addPastTimer()">追加</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Stats Page -->
+        <section id="stats" class="page" aria-label="統計ページ">
+            <header class="page-header">
+                <h1 class="page-title">分析・統計</h1>
+            </header>
+
+            <!-- Category Time Summary - Moved to top -->
+            <div class="card time-summary-card">
+                <h2 class="card-title">
+                    <span class="icon">⏱️</span>
+                    カテゴリー別合計時間
+                </h2>
+                <div class="time-chart-selector" role="tablist" aria-label="時間グラフ期間選択">
+                    <button class="tab-time active" onclick="TimeChartManager.updateTimeChart('day', this)" role="tab"
+                        aria-selected="true" aria-controls="timeChart">
+                        日毎
+                    </button>
+                    <button class="tab-time" onclick="TimeChartManager.updateTimeChart('week', this)" role="tab"
+                        aria-selected="false" aria-controls="timeChart">
+                        週ごと
+                    </button>
+                    <button class="tab-time" onclick="TimeChartManager.updateTimeChart('month', this)" role="tab"
+                        aria-selected="false" aria-controls="timeChart">
+                        月ごと
+                    </button>
+                    <button class="tab-time" onclick="TimeChartManager.updateTimeChart('all', this)" role="tab"
+                        aria-selected="false" aria-controls="timeChart">
+                        全合計
+                    </button>
+                </div>
+                <div class="time-chart-view" id="timeChart" role="img" aria-label="カテゴリー別時間グラフ"></div>
+                <div id="timeSummaryList" class="time-summary-list" role="list" aria-label="カテゴリー別合計時間"></div>
+            </div>
+
+            <div class="card weekly-average-card">
+                <h2 class="card-title">
+                    <span class="icon">📊</span>
+                    週間平均スコア
+                </h2>
+                <div class="weekly-average-display">
+                    <span class="average-label">過去7日間の平均:</span>
+                    <span class="average-value" id="weeklyAverage">--</span>
+                    <span class="average-unit">点</span>
+                </div>
+            </div>
+
+            <div class="card chart-card">
+                <h2 class="card-title">
+                    <span class="icon">📈</span>
+                    自己採点の推移
+                </h2>
+                <div class="chart-selector" role="tablist" aria-label="期間選択">
+                    <button class="tab-small active" onclick="updateChart('week', this)" role="tab" aria-selected="true"
+                        aria-controls="barChart">
+                        週次
+                    </button>
+                    <button class="tab-small" onclick="updateChart('month', this)" role="tab" aria-selected="false"
+                        aria-controls="barChart">
+                        月次
+                    </button>
+                    <button class="tab-small" onclick="updateChart('year', this)" role="tab" aria-selected="false"
+                        aria-controls="barChart">
+                        年次
+                    </button>
+                    <button class="tab-small" onclick="updateChart('all', this)" role="tab" aria-selected="false"
+                        aria-controls="barChart">
+                        全て
+                    </button>
+                </div>
+                <div class="chart-view" id="barChart" role="img" aria-label="自己採点の推移グラフ"></div>
+            </div>
+
+            <div class="card history-card">
+                <h2 class="card-title">
+                    <span class="icon">📜</span>
+                    過去の目標リスト
+                </h2>
+                <div id="goalHistoryList" class="history-list" role="list" aria-label="過去の目標一覧"></div>
+            </div>
+
+            <div class="card data-management-card">
+                <h2 class="card-title">
+                    <span class="icon">💾</span>
+                    データ管理
+                </h2>
+                <div class="data-management-buttons">
+                    <button class="btn btn-export" onclick="DataExport.exportToCSV()" aria-label="CSVファイルにエクスポート">
+                        📥 CSV書き出し
+                    </button>
+                    <label for="csvImport" class="btn btn-import" aria-label="CSVファイルからインポート">
+                        📤 CSV読み込み
+                        <input type="file" id="csvImport" accept=".csv" style="display: none;"
+                            onchange="DataExport.importFromCSV(event)">
+                    </label>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav" role="navigation" aria-label="メインナビゲーション">
+        <button class="nav-item active" onclick="switchPage('home', this)" aria-label="記録ページへ" aria-current="page">
+            <span class="nav-icon">🏠</span>
+            <span class="nav-label">記録</span>
+        </button>
+        <button class="nav-item" onclick="switchPage('stats', this)" aria-label="統計ページへ">
+            <span class="nav-icon">📊</span>
+            <span class="nav-label">統計</span>
+        </button>
+    </nav>
+
+    <!-- Dark Mode Toggle -->
+    <button class="dark-mode-toggle" onclick="ThemeManager.toggleDarkMode()" aria-label="ダークモード切り替え">
+        <span class="theme-icon">🌙</span>
+    </button>
+
+    <script type="module" src="script.js"></script>
+</body>
+
+</html>
