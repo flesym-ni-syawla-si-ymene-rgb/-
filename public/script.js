@@ -123,6 +123,7 @@ const DataManager = {
         AppState.categoryMap = parsed.categoryMap || AppState.categoryMap;
         AppState.nextCategoryId = parsed.nextCategoryId || AppState.nextCategoryId || 5;
         AppState.darkMode = parsed.darkMode || false;
+        AppState.tasks = parsed.tasks || [];
 
         // Initialize categoryMap if missing
         if (!AppState.categoryMap || Object.keys(AppState.categoryMap).length === 0) {
@@ -764,6 +765,106 @@ const QuoteManager = {
     }
 };
 
+// ============================================
+// Task Manager (Sidebar)
+// ============================================
+const TaskManager = {
+    init() {
+        this.renderTasks();
+        this.updateSidebarState();
+    },
+
+    toggleSidebar() {
+        const sidebar = document.getElementById('sidebar');
+        sidebar.classList.toggle('active');
+        sidebar.classList.toggle('collapsed'); // For desktop logic
+    },
+
+    updateSidebarState() {
+        // Optional: Persist sidebar state if needed
+    },
+
+    addTask() {
+        const input = document.getElementById('newTaskInput');
+        const text = input.value.trim();
+        if (!text) return;
+
+        const newTask = {
+            id: Date.now(),
+            text: text,
+            completed: false,
+            createdAt: new Date().toISOString()
+        };
+
+        if (!AppState.tasks) AppState.tasks = [];
+        AppState.tasks.unshift(newTask); // Add to top
+
+        input.value = '';
+        this.renderTasks();
+        DataManager.save();
+    },
+
+    deleteTask(id) {
+        if (!confirm('タスクを削除しますか？')) return;
+        AppState.tasks = AppState.tasks.filter(t => t.id !== id);
+        this.renderTasks();
+        DataManager.save();
+    },
+
+    toggleTask(id) {
+        const task = AppState.tasks.find(t => t.id === id);
+        if (task) {
+            task.completed = !task.completed;
+            this.renderTasks();
+            DataManager.save();
+        }
+    },
+
+    renderTasks() {
+        const list = document.getElementById('taskList');
+        if (!list) return;
+
+        list.innerHTML = '';
+        const tasks = AppState.tasks || [];
+
+        if (tasks.length === 0) {
+            list.innerHTML = '<li style="padding: 20px; text-align: center; color: var(--text-light); font-size: 0.9rem;">タスクはありません</li>';
+            return;
+        }
+
+        tasks.forEach(task => {
+            const li = document.createElement('li');
+            li.className = `task-item ${task.completed ? 'completed' : ''}`;
+            li.innerHTML = `
+                <input type="checkbox" class="task-checkbox" 
+                    ${task.completed ? 'checked' : ''} 
+                    onchange="TaskManager.toggleTask(${task.id})">
+                <span class="task-text" onclick="TaskManager.selectTask(${task.id})">${task.text}</span>
+                <button class="btn-delete-task" onclick="TaskManager.deleteTask(${task.id})">🗑️</button>
+            `;
+            list.appendChild(li);
+        });
+    },
+
+    selectTask(id) {
+        // Feature: Click task to populate main goal input
+        const task = AppState.tasks.find(t => t.id === id);
+        if (task) {
+            const goalInput = document.getElementById('goalInput');
+            if (goalInput) {
+                goalInput.value = task.text;
+                // Optional: Scroll to goal input on mobile
+                if (window.innerWidth < 1024) {
+                    document.getElementById('sidebar').classList.remove('active');
+                    goalInput.scrollIntoView({ behavior: 'smooth' });
+                    goalInput.focus();
+                }
+            }
+        }
+    }
+};
+
+window.TaskManager = TaskManager;
 window.CategoryManager = CategoryManager;
 window.TimerManager = TimerManager;
 window.PastTimerManager = PastTimerManager;
@@ -793,109 +894,236 @@ window.TimeChartManager = {
 // Restore necessary logic for TimeChartManager
 // Restore necessary logic for TimeChartManager
 window.TimeChartManager.renderTimeChart = function (range) {
-    const chart = document.getElementById('timeChart');
-    if (!chart) return;
+    const canvas = document.getElementById('timeChartCanvas');
+    if (!canvas) return;
 
-    // Aggregate Data
-    const totals = {};
-    AppState.history.forEach(h => {
-        const name = h.categoryName || 'Unknown';
+    const ctx = canvas.getContext('2d');
 
-        // Filter logic based on range (simplified for 'all' vs others)
-        // For strict correctness, we should filter dates.
-        // Assuming 'day', 'week', 'month', 'all' are passed.
+    // Destroy existing chart instance if it exists
+    if (window.myTimeChart instanceof Chart) {
+        window.myTimeChart.destroy();
+    }
 
-        const d = new Date(h.date.replace(/\//g, '-')); // fix format if needed or assume reliable
-        // But history date is yyyy/mm/dd string usually.
-        // Let's rely on simple string match or Date parsing if needed. 
-        // For this fix, let's implement basic filtering to ensure "Today" logic works for 'day'
+    // Prepare Data
+    let labels = [];
+    let datasets = [];
 
-        // NOTE: The previous logic relied on AppState.daily which is scores, 
-        // History is array of {date, duration...}
+    // Group categories
+    const categories = AppState.categories.map(c => c.name);
+    const categoryColors = AppState.categories.reduce((acc, c) => {
+        acc[c.name] = c.color;
+        return acc;
+    }, {});
 
-        let match = false;
-        const today = DateUtils.getToday();
+    // Color palette for unknown categories if needed
+    const defaultColors = ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF', '#FF9F40'];
 
-        if (range === 'day') {
-            if (h.date === today) match = true;
-        } else if (range === 'all') {
-            match = true;
-        } else {
-            // Rough fallback for week/month for now to display SOMETHING
-            match = true;
-        }
+    if (range === 'day') {
+        // Single Stacked Bar for "Today"
+        labels = ['Today'];
 
-        if (match) {
-            totals[name] = (totals[name] || 0) + h.duration;
-        }
-    });
+        // Calculate totals for today
+        const today = DateUtils.getToday(); // "YYYY/MM/DD"
+        const todayData = {};
 
-    // Add currently running timers to totals if range includes today
-    if (range === 'day' || range === 'week' || range === 'month' || range === 'all') {
+        AppState.history.forEach(h => {
+            if (h.date === today) {
+                const name = h.categoryName || 'Unknown';
+                todayData[name] = (todayData[name] || 0) + h.duration;
+            }
+        });
+
+        // Add running timers
         AppState.categories.forEach(cat => {
             if (cat.isRunning && cat.startTime) {
                 const elapsed = Date.now() - cat.startTime;
-                totals[cat.name] = (totals[cat.name] || 0) + elapsed;
+                todayData[cat.name] = (todayData[cat.name] || 0) + elapsed;
             }
+        });
+
+        // Create datasets (one per category)
+        categories.forEach((catName, index) => {
+            const minutes = Math.floor((todayData[catName] || 0) / 60000);
+            datasets.push({
+                label: catName,
+                data: [minutes],
+                backgroundColor: categoryColors[catName] || defaultColors[index % defaultColors.length],
+            });
+        });
+
+    } else if (range === 'week') {
+        // Last 7 days
+        // Generate labels (Mon, Tue, ...) or Date
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+            const d = new Date();
+            d.setDate(d.getDate() - i);
+            days.push(d);
+        }
+        labels = days.map(d => d.toLocaleDateString('ja-JP', { weekday: 'short' })); // "月", "火"...
+
+        // Prepare data structure: { "CategoryA": [day1, day2...], ... }
+        const periodData = {};
+        categories.forEach(c => periodData[c] = new Array(7).fill(0));
+
+        days.forEach((d, dayIndex) => {
+            const dateStr = d.toLocaleDateString('ja-JP');
+            AppState.history.forEach(h => {
+                if (h.date === dateStr) {
+                    const name = h.categoryName;
+                    if (periodData[name]) {
+                        periodData[name][dayIndex] += h.duration;
+                    }
+                }
+            });
+            // Add running timers to "Today" (last day)
+            if (dayIndex === 6) {
+                AppState.categories.forEach(cat => {
+                    if (cat.isRunning && cat.startTime) {
+                        const elapsed = Date.now() - cat.startTime;
+                        if (periodData[cat.name]) {
+                            periodData[cat.name][dayIndex] += elapsed;
+                        }
+                    }
+                });
+            }
+        });
+
+        // Convert to Chart.js datasets
+        categories.forEach((catName, index) => {
+            const dataInMinutes = periodData[catName].map(ms => Math.floor(ms / 60000));
+            datasets.push({
+                label: catName,
+                data: dataInMinutes,
+                backgroundColor: categoryColors[catName] || defaultColors[index % defaultColors.length],
+            });
+        });
+
+    } else if (range === 'month') {
+        // Last 30 days broken into ~4 weeks
+        labels = ['第1週', '第2週', '第3週', '第4週', '第5週'];
+
+        const periodData = {};
+        categories.forEach(c => periodData[c] = new Array(5).fill(0));
+
+        const now = new Date();
+        now.setHours(0, 0, 0, 0);
+
+        AppState.history.forEach(h => {
+            const hDate = new Date(h.date);
+            const diffTime = Math.abs(now - hDate);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+
+            if (diffDays < 35) { // 5 weeks
+                const weekIndex = 4 - Math.floor(diffDays / 7);
+                if (weekIndex >= 0 && weekIndex <= 4) {
+                    const name = h.categoryName;
+                    if (periodData[name]) {
+                        periodData[name][weekIndex] += h.duration;
+                    }
+                }
+            }
+        });
+
+        AppState.categories.forEach(cat => {
+            if (cat.isRunning && cat.startTime) {
+                const elapsed = Date.now() - cat.startTime;
+                if (periodData[cat.name]) {
+                    periodData[cat.name][4] += elapsed;
+                }
+            }
+        });
+
+        categories.forEach((catName, index) => {
+            const dataInMinutes = periodData[catName].map(ms => Math.floor(ms / 60000));
+            datasets.push({
+                label: catName,
+                data: dataInMinutes,
+                backgroundColor: categoryColors[catName] || defaultColors[index % defaultColors.length],
+            });
+        });
+
+    } else if (range === 'all') {
+        labels = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+
+        const periodData = {};
+        categories.forEach(c => periodData[c] = new Array(12).fill(0));
+
+        AppState.history.forEach(h => {
+            const hDate = new Date(h.date);
+            const month = hDate.getMonth(); // 0-11
+            const name = h.categoryName;
+            if (periodData[name]) {
+                periodData[name][month] += h.duration;
+            }
+        });
+
+        const currentMonth = new Date().getMonth();
+        AppState.categories.forEach(cat => {
+            if (cat.isRunning && cat.startTime) {
+                const elapsed = Date.now() - cat.startTime;
+                if (periodData[cat.name]) {
+                    periodData[cat.name][currentMonth] += elapsed;
+                }
+            }
+        });
+
+        categories.forEach((catName, index) => {
+            const dataInMinutes = periodData[catName].map(ms => Math.floor(ms / 60000));
+            datasets.push({
+                label: catName,
+                data: dataInMinutes,
+                backgroundColor: categoryColors[catName] || defaultColors[index % defaultColors.length],
+            });
         });
     }
 
-    // Visualize
-    chart.innerHTML = '';
-    const entries = Object.entries(totals);
-
-    if (entries.length === 0) {
-        chart.innerHTML = '<div style="text-align: center; color: var(--text-light); padding: 20px;">データなし</div>';
-        return;
-    }
-
-    // Find max value for scaling
-    // Prevent division by zero or weird scales if max is very small
-    const maxDuration = Math.max(...entries.map(([_, v]) => v)) || 1;
-
-    // Sort by duration desc
-    entries.sort((a, b) => b[1] - a[1]);
-
-    entries.forEach(([name, duration]) => {
-        const minutes = Math.floor(duration / 60000);
-        const heightPercent = (duration / maxDuration) * 100;
-        // Ensure at least a visible sliver if > 0
-        const renderHeight = Math.max(heightPercent, 5);
-
-        const barContainer = document.createElement('div');
-        barContainer.className = 'time-chart-bar-group';
-        barContainer.style.cssText = `
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
-            justify-content: flex-end; 
-            height: 100%; 
-            width: 40px;
-         `;
-
-        barContainer.innerHTML = `
-            <div style="margin-bottom: 5px; font-size: 0.8rem; font-weight: bold;">${minutes}</div>
-            <div style="
-                width: 100%; 
-                height: ${renderHeight}%; 
-                background: var(--navy-500); 
-                border-radius: 4px 4px 0 0;
-                transition: height 0.3s ease;
-                opacity: 0.8;
-            " title="${name}: ${minutes}分"></div>
-            <div style="margin-top: 5px; font-size: 0.75rem; writing-mode: vertical-rl; text-orientation: mixed; max-height: 60px; overflow: hidden;">
-                ${name}
-            </div>
-         `;
-        chart.appendChild(barContainer);
+    // Render Chart
+    window.myTimeChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: labels,
+            datasets: datasets
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            scales: {
+                x: {
+                    stacked: true,
+                    grid: { color: 'rgba(0,0,0,0.05)' }
+                },
+                y: {
+                    stacked: true,
+                    beginAtZero: true,
+                    title: {
+                        display: true,
+                        text: '時間 (分)'
+                    }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    mode: 'index',
+                    intersect: false,
+                    callbacks: {
+                        label: function (context) {
+                            let label = context.dataset.label || '';
+                            if (label) label += ': ';
+                            if (context.parsed.y !== null) label += context.parsed.y + '分';
+                            return label;
+                        }
+                    }
+                },
+                legend: {
+                    position: 'bottom',
+                    labels: {
+                        boxWidth: 12
+                    }
+                }
+            }
+        }
     });
-
-    // Apply some styles to chart container to make bars align bottom
-    chart.style.display = 'flex';
-    chart.style.alignItems = 'flex-end';
-    chart.style.justifyContent = 'space-around';
-    chart.style.height = '200px';
-    chart.style.paddingTop = '20px';
 }
 
 
@@ -960,8 +1188,7 @@ window.DataExport = {
 document.addEventListener('DOMContentLoaded', () => {
     DataManager.loadLocal();
     AuthManager.init();
-    DataManager.loadLocal();
-    AuthManager.init();
     Clock.start();
     QuoteManager.displayQuote();
+    TaskManager.init();
 });

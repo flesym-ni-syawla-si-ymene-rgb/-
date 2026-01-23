@@ -7,12 +7,46 @@
     <meta name="description" content="Activity Analytics Pro - 日々の活動を記録し、目標達成をサポートするアプリ">
     <title>Activity Analytics Pro</title>
     <link rel="stylesheet" href="styles.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 
 <body>
-    <main class="app-container">
-        <!-- Home Page -->
-        <section id="home" class="page active" aria-label="記録ページ">
+    <div class="app-wrapper">
+        <!-- Sidebar Task Dashboard -->
+        <aside id="sidebar" class="sidebar" aria-label="タスクダッシュボード">
+            <div class="sidebar-header">
+                <h2 class="sidebar-title">Tasks</h2>
+                <button class="btn-icon" onclick="TaskManager.toggleSidebar()" aria-label="サイドバーを閉じる">
+                    <span class="icon">◀</span>
+                </button>
+            </div>
+            
+            <div class="task-input-area">
+                <input 
+                    type="text" 
+                    id="newTaskInput" 
+                    placeholder="新しいタスク..." 
+                    class="task-input"
+                    onkeypress="if(event.key === 'Enter') TaskManager.addTask()"
+                >
+                <button class="btn-add-task" onclick="TaskManager.addTask()">＋</button>
+            </div>
+
+            <div class="task-list-container">
+                <ul id="taskList" class="task-list">
+                    <!-- Tasks will be injected here -->
+                </ul>
+            </div>
+        </aside>
+
+        <div class="main-content">
+            <button id="sidebarToggle" class="sidebar-toggle-btn" onclick="TaskManager.toggleSidebar()" aria-label="サイドバーを開く">
+                <span class="icon">▶</span>
+            </button>
+
+            <main class="app-container">
+                <!-- Home Page -->
+                <section id="home" class="page active" aria-label="記録ページ">
             <header class="page-header">
                 <div class="header-top">
                     <!-- User Profile / Login -->
@@ -143,7 +177,11 @@
                         全合計
                     </button>
                 </div>
-                <div class="time-chart-view" id="timeChart" role="img" aria-label="カテゴリー別時間グラフ"></div>
+                
+                <!-- NEW: Chart.js Canvas -->
+                <div class="chart-container" style="position: relative; height: 300px; width: 100%;">
+                    <canvas id="timeChartCanvas"></canvas>
+                </div>
                 <div id="timeSummaryList" class="time-summary-list" role="list" aria-label="カテゴリー別合計時間"></div>
             </div>
 
@@ -229,6 +267,8 @@
     </button>
 
     <script type="module" src="script.js"></script>
+        </div><!-- End main-content -->
+    </div><!-- End app-wrapper -->
 </body>
 
 </html>

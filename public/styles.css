@@ -21,7 +21,7 @@
     background: var(--bg-card);
     padding: 0.25rem 0.75rem;
     border-radius: 2rem;
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .user-info.hidden {
@@ -45,7 +45,7 @@
     background: var(--bg-card);
     color: var(--text-primary);
     border: 1px solid var(--border-color);
-    box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
 }
 
 .btn-login:hover {
@@ -142,22 +142,267 @@ body {
     background: var(--bg-primary);
     color: var(--text-primary);
     min-height: 100vh;
+    padding-bottom: 0;
+    /* Updated for app-wrapper layout */
+    position: relative;
     padding-bottom: 80px;
     position: relative;
     overflow-x: hidden;
 }
 
-body::before {
-    content: '';
+/* ============================================
+   App Wrapper & Sidebar Layout
+   ============================================ */
+.app-wrapper {
+    display: flex;
+    min-height: 100vh;
+    position: relative;
+    overflow-x: hidden;
+}
+
+.sidebar {
+    width: 280px;
+    background: var(--navy-900);
+    color: var(--text-white);
+    display: flex;
+    flex-direction: column;
+    padding: var(--spacing-lg);
     position: fixed;
     top: 0;
     left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--bg-primary);
-    z-index: -1;
-    opacity: 0.95;
+    bottom: 0;
+    z-index: 1000;
+    box-shadow: 4px 0 15px rgba(0, 0, 0, 0.3);
+    transition: transform var(--transition-slow);
+    transform: translateX(-100%);
+    /* Hidden by default on mobile/initial */
 }
+
+.sidebar.active {
+    transform: translateX(0);
+}
+
+/* Desktop Sidebar Logic */
+@media (min-width: 1024px) {
+    .sidebar {
+        transform: translateX(0);
+        /* Visible by default on desktop */
+        position: sticky;
+        height: 100vh;
+    }
+
+    .sidebar.collapsed {
+        transform: translateX(-280px);
+        margin-right: -280px;
+        /* Pull main content */
+    }
+}
+
+.main-content {
+    flex: 1;
+    width: 100%;
+    transition: margin-left var(--transition-slow);
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.sidebar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: var(--spacing-xl);
+    padding-bottom: var(--spacing-md);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--text-white);
+}
+
+.btn-icon {
+    background: transparent;
+    border: none;
+    color: var(--text-light);
+    cursor: pointer;
+    font-size: 1.2rem;
+    padding: var(--spacing-xs);
+    border-radius: var(--radius-sm);
+    transition: all var(--transition-base);
+}
+
+.btn-icon:hover {
+    color: var(--text-white);
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.sidebar-toggle-btn {
+    position: fixed;
+    left: 20px;
+    top: 20px;
+    z-index: 900;
+    background: var(--navy-800);
+    color: var(--text-white);
+    border: none;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    box-shadow: var(--shadow-md);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all var(--transition-base);
+}
+
+.sidebar-toggle-btn:hover {
+    background: var(--navy-700);
+    transform: scale(1.1);
+}
+
+/* Hide toggle button when sidebar is open on desktop */
+@media (min-width: 1024px) {
+    .sidebar:not(.collapsed)~.main-content .sidebar-toggle-btn {
+        display: none;
+    }
+}
+
+/* ============================================
+   Task Dashboard Styles
+   ============================================ */
+.task-input-area {
+    display: flex;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-lg);
+}
+
+.task-input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    color: var(--text-white);
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    font-size: 0.9rem;
+}
+
+.task-input:focus {
+    outline: none;
+    border-color: var(--navy-300);
+    background: rgba(255, 255, 255, 0.15);
+}
+
+.btn-add-task {
+    background: var(--accent-green);
+    color: var(--text-white);
+    border: none;
+    width: 36px;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    font-size: 1.2rem;
+    transition: all var(--transition-base);
+}
+
+.btn-add-task:hover {
+    background: #3da36e;
+    /* Lighter green */
+}
+
+.task-list-container {
+    flex: 1;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--navy-600) transparent;
+}
+
+.task-list {
+    list-style: none;
+    padding: 0;
+}
+
+.task-item {
+    display: flex;
+    align-items: center;
+    padding: 10px;
+    margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.05);
+    border-radius: var(--radius-sm);
+    transition: all var(--transition-base);
+    border: 1px solid transparent;
+}
+
+.task-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    transform: translateX(2px);
+}
+
+.task-item.completed {
+    opacity: 0.6;
+}
+
+.task-item.completed .task-text {
+    text-decoration: line-through;
+    color: var(--text-light);
+}
+
+.task-checkbox {
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: 2px solid var(--navy-300);
+    border-radius: 4px;
+    margin-right: 12px;
+    cursor: pointer;
+    position: relative;
+    flex-shrink: 0;
+}
+
+.task-checkbox:checked {
+    background: var(--accent-green);
+    border-color: var(--accent-green);
+}
+
+.task-checkbox:checked::after {
+    content: '✓';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.task-text {
+    flex: 1;
+    font-size: 0.95rem;
+    cursor: pointer;
+    word-break: break-all;
+}
+
+.btn-delete-task {
+    background: transparent;
+    border: none;
+    color: var(--text-light);
+    cursor: pointer;
+    opacity: 0;
+    transition: all var(--transition-base);
+    padding: 4px;
+    border-radius: 4px;
+}
+
+.task-item:hover .btn-delete-task {
+    opacity: 1;
+}
+
+.btn-delete-task:hover {
+    color: var(--accent-red);
+    background: rgba(201, 74, 74, 0.1);
+}
+
 
 /* ============================================
    App Container
@@ -187,6 +432,7 @@ body::before {
         opacity: 0;
         transform: translateY(10px);
     }
+
     to {
         opacity: 1;
         transform: translateY(0);
@@ -545,7 +791,7 @@ body.dark-mode .daily-quote {
     border-top-color: var(--navy-600);
 }
 
-.cat-card > div:first-child {
+.cat-card>div:first-child {
     font-size: 0.875rem;
     font-weight: 700;
     color: var(--text-secondary);
@@ -643,6 +889,7 @@ body.dark-mode .daily-quote {
         height: 0;
         opacity: 0;
     }
+
     to {
         opacity: 1;
     }
@@ -1010,7 +1257,7 @@ body.dark-mode .time-display {
     border-radius: var(--radius-full);
 }
 
-.goal-list-item > div:last-child {
+.goal-list-item>div:last-child {
     font-size: 0.9rem;
     margin-top: var(--spacing-xs);
     color: var(--text-secondary);
@@ -1470,15 +1717,15 @@ body.dark-mode {
     --bg-card-hover: rgba(19, 47, 76, 1);
     --bg-input: rgba(30, 74, 107, 0.9);
     --bg-nav: rgba(10, 25, 41, 0.98);
-    
+
     --text-primary: #e8f0f8;
     --text-secondary: #b8c8d8;
     --text-light: #8a9ba8;
     --text-on-blue: #e8f0f8;
-    
+
     --border-color: rgba(30, 74, 107, 0.4);
     --border-color-strong: rgba(30, 74, 107, 0.6);
-    
+
     --shadow-sm: 0 2px 4px rgba(0, 0, 0, 0.4);
     --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.5);
     --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.6);
@@ -1565,6 +1812,7 @@ body.dark-mode .dark-mode-toggle:hover {
    Mobile Optimization (iPhone)
    ============================================ */
 @media (max-width: 480px) {
+
     .btn,
     .btn-primary,
     .btn-secondary {
@@ -1697,6 +1945,7 @@ body.dark-mode .average-value {
         transform: translateY(20px);
         opacity: 0;
     }
+
     to {
         transform: translateY(0);
         opacity: 1;
